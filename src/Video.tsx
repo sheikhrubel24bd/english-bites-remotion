@@ -1,5 +1,5 @@
 import React from "react";
-import {AbsoluteFill,Audio,Sequence,interpolate,useCurrentFrame} from "remotion";
+import {AbsoluteFill,Audio,Sequence,interpolate,useCurrentFrame,staticFile} from "remotion";
 import timing from "./voiceTiming.json";
 
 const INK="#202923", GREEN="#006A4E", RED="#E53935";

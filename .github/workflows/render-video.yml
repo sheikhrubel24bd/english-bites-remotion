@@ -1,5 +1,4 @@
-name: Build and render English Bites whiteboard video
-
+name: Whiteboard video with synced voice-over
 on:
   workflow_dispatch:
   push:
@@ -10,44 +9,33 @@ on:
       - "package.json"
       - "tsconfig.json"
       - ".github/workflows/render-video.yml"
-
 permissions:
   contents: read
-
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 20
+        with: {node-version: 20}
       - uses: actions/setup-python@v5
-        with:
-          python-version: "3.11"
-      - name: Install system tools and Bengali fonts
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
-      - name: Install Node packages
-        run: npm install
-      - name: Install voice generation package
-        run: pip install edge-tts
-      - name: Generate English and Bengali voice-over
+        with: {python-version: "3.11"}
+      - name: Install ffmpeg and Bengali fonts
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-core fonts-noto-extra
+      - run: npm install
+      - run: pip install edge-tts
+      - name: Generate timed English and Bengali narration
         run: python scripts/voiceover.py
-      - name: Install Remotion browser
-        run: npx remotion browser ensure
-      - name: Render MP4 with audio
+      - run: npx remotion browser ensure
+      - name: Render final MP4
         run: npx remotion render src/index.ts EnglishBites out/english-bites-whiteboard.mp4 --codec=h264
-      - name: Verify video and audio streams
+      - name: Verify audio and video
         run: |
-          ffprobe -v error -show_entries stream=codec_type,codec_name -of csv=p=0 out/english-bites-whiteboard.mp4
-          test "$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/english-bites-whiteboard.mp4)" = "audio"
-      - name: Upload finished MP4
-        uses: actions/upload-artifact@v4
+          ffprobe -v error -show_entries stream=codec_type,codec_name,width,height -of json out/english-bites-whiteboard.mp4
+          test "$(ffprobe -v error -select_streams a -show_entries stream=codec_type -of csv=p=0 out/english-bites-whiteboard.mp4)" = audio
+      - uses: actions/upload-artifact@v4
         with:
-          name: English-Bites-Whiteboard-With-Voiceover
+          name: English-Bites-Whiteboard-Final
           path: out/english-bites-whiteboard.mp4
-          if-no-files-found: error
           retention-days: 7

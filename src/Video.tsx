@@ -1,72 +1,65 @@
 import React from "react";
-import {AbsoluteFill, Audio, interpolate, staticFile, useCurrentFrame, useVideoConfig} from "remotion";
-import {lessonLines, lessonTitle} from "./lesson";
+import {AbsoluteFill,Audio,Sequence,interpolate,useCurrentFrame} from "remotion";
+import timing from "./voiceTiming.json";
 
-const GREEN="#006A4E";
-const RED="#E53935";
-const INK="#17211D";
-
-const DrawLine: React.FC<{d:string; frame:number; delay?:number; color?:string; width?:number}> = ({d,frame,delay=0,color=INK,width=7}) => {
-  const progress=interpolate(frame,[delay,delay+22],[1,0],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
-  return <path d={d} fill="none" stroke={color} strokeWidth={width} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1200" strokeDashoffset={1200*progress}/>;
+const INK="#202923", GREEN="#006A4E", RED="#E53935";
+const drawings=[
+  ["M115 180 Q210 90 300 180 T485 180","M180 210 L180 270 L410 270 L410 210","M215 210 L215 245 M270 210 L270 245 M325 210 L325 245"],
+  ["M130 200 L270 95 L410 200","M170 190 L170 300 L370 300 L370 190","M245 145 L245 215 L305 215 L305 145"],
+  ["M130 220 Q270 90 420 220","M190 210 L190 300 L360 300 L360 210","M225 240 L260 270 L325 225"],
+  ["M160 140 Q270 80 380 140","M270 140 L270 280","M220 230 L270 280 L320 230"],
+  ["M130 180 Q270 80 410 180","M180 190 L180 285 L360 285 L360 190","M220 230 Q270 180 320 230"],
+  ["M160 120 Q270 70 380 120","M180 150 Q130 210 180 270 Q230 300 270 250 Q310 300 360 270 Q410 210 360 150","M270 110 L270 280"],
+  ["M140 190 L260 90 L390 190","M180 180 L180 290 L350 290 L350 180","M220 225 L255 260 L320 205"],
+  ["M150 160 Q270 70 390 160","M170 190 L170 285 L370 285 L370 190","M210 225 L250 260 L330 205"],
+  ["M140 190 Q270 80 400 190","M190 190 L190 290 L350 290 L350 190","M220 230 L260 265 L325 210"],
+  ["M160 150 Q270 80 380 150","M190 170 L190 290 L350 290 L350 170","M240 210 Q270 180 300 210"]
+];
+const DrawnArt:React.FC<{index:number;progress:number}> = ({index,progress}) => {
+ const paths=drawings[index%drawings.length];
+ return <svg viewBox="0 0 540 340" style={{width:"100%",height:340,overflow:"visible"}}>
+  {paths.map((d,i)=><path key={i} d={d} fill="none" stroke={i===2?RED:GREEN} strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1100" strokeDashoffset={1100*(1-interpolate(progress,[i*.12,i*.12+.72],[0,1],{extrapolateLeft:"clamp",extrapolateRight:"clamp"}))}/>)}
+ </svg>
 };
-
-export const EnglishBitesVideo: React.FC = () => {
-  const frame=useCurrentFrame();
-  const {fps}=useVideoConfig();
-  const intro=interpolate(frame,[0,20],[0,1],{extrapolateRight:"clamp"});
-  const outro=interpolate(frame,[fps*84,fps*90],[1,0],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
-  const sceneFrames=fps*7.8;
-  const activeIndex=Math.min(lessonLines.length-1,Math.max(0,Math.floor(Math.max(0,frame-fps*9)/sceneFrames)));
-  const local=frame-fps*9-activeIndex*sceneFrames;
-  const active=lessonLines[activeIndex];
-  const appear=interpolate(local,[0,18],[0,1],{extrapolateRight:"clamp"});
-  const titleAppear=interpolate(frame,[fps*2,fps*4],[0,1],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
-  const {width,height}=useVideoConfig();
-  const markerX=interpolate(local,[0,28,60,95],[170,810,260,820],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
-  const markerY=interpolate(local,[0,28,60,95],[900,850,1160,1110],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
-
-  return <AbsoluteFill style={{backgroundColor:"#FDFDFB",color:INK,fontFamily:"'Noto Sans Bengali','Hind Siliguri',Arial,sans-serif",opacity:outro}}>
-    <Audio src={staticFile("voiceover.mp3")} volume={1}/>
-    <AbsoluteFill style={{padding:"76px 64px 64px"}}>
-      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",opacity:intro}}>
-        <div style={{display:"flex",alignItems:"center",gap:18}}>
-          <div style={{width:64,height:64,border:"5px solid "+GREEN,borderRadius:18,display:"grid",placeItems:"center",fontSize:40,fontWeight:900,color:GREEN}}>E</div>
-          <div style={{fontSize:38,fontWeight:900,letterSpacing:1}}>ENGLISH <span style={{color:GREEN}}>BITES</span></div>
-        </div>
-        <div style={{fontSize:22,fontWeight:800,color:GREEN,letterSpacing:2}}>LEARN DAILY</div>
-      </div>
-      <div style={{marginTop:95,textAlign:"center",opacity:titleAppear,transform:"translateY("+(1-titleAppear)*24+"px)"}}>
-        <div style={{fontSize:25,color:GREEN,fontWeight:900,letterSpacing:5}}>SPEAK ENGLISH NATURALLY</div>
-        <div style={{fontSize:58,fontWeight:900,lineHeight:1.2,marginTop:24}}>{lessonTitle}</div>
-        <svg viewBox="0 0 500 36" style={{width:500,height:36,marginTop:18}}>
-          <DrawLine d="M12 18 Q120 4 245 18 T488 18" frame={frame-fps*2} color={RED} width={8}/>
-        </svg>
-      </div>
-      <div style={{flex:1,display:"flex",flexDirection:"column",justifyContent:"center",marginTop:15}}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:30}}>
-          <div style={{fontSize:24,color:GREEN,fontWeight:900,letterSpacing:3}}>TODAY'S SENTENCE</div>
-          <div style={{fontSize:24,fontWeight:900,color:RED}}>{String(activeIndex+1).padStart(2,"0")} / 10</div>
-        </div>
-        <div style={{border:"3px solid #1D2923",borderRadius:34,padding:"54px 38px 58px",minHeight:570,boxShadow:"9px 10px 0 #E8F5EE",position:"relative",opacity:appear,transform:"translateY("+(1-appear)*28+"px)"}}>
-          <svg viewBox="0 0 820 110" style={{width:"100%",height:110,overflow:"visible"}}>
-            <DrawLine d="M18 55 Q200 8 400 55 T800 50" frame={local} color={GREEN} width={6}/>
-          </svg>
-          <div style={{fontSize:52,fontWeight:850,lineHeight:1.35,textAlign:"center",minHeight:205,display:"grid",placeItems:"center"}}>{active.english}</div>
-          <svg viewBox="0 0 820 46" style={{width:"100%",height:46,marginTop:5}}>
-            <DrawLine d="M40 22 Q210 35 410 20 T780 22" frame={local-18} color={RED} width={5}/>
-          </svg>
-          <div style={{textAlign:"center",fontSize:25,fontWeight:900,color:GREEN,marginTop:25}}>বাংলা অর্থ</div>
-          <div style={{fontSize:42,fontWeight:700,lineHeight:1.5,textAlign:"center",marginTop:20,minHeight:125}}>{active.bengali}</div>
-          <div style={{position:"absolute",right:28,bottom:22,fontSize:19,color:"#738078",fontWeight:700}}>ENGLISH BITES</div>
-        </div>
-        <div style={{display:"flex",justifyContent:"center",gap:12,marginTop:34}}>
-          {lessonLines.map((_,i)=><div key={i} style={{width:i===activeIndex?42:14,height:14,borderRadius:12,background:i===activeIndex?RED:"#C8D5CE"}}/>)}
-        </div>
-      </div>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",fontSize:23,fontWeight:800,color:GREEN}}>
-        <span>LISTEN • REPEAT • REMEMBER</span><span style={{color:RED}}>PRACTICE EVERY DAY</span>
-      </div>
-    </AbsoluteFill>
-  </AbsoluteFill>;
+const Scene:React.FC<{scene:any;index:number;start:number;end:number}> = ({scene,index,start,end}) => {
+ const frame=useCurrentFrame();
+ const dur=end-start;
+ const progress=interpolate(frame,[0,Math.max(24,dur*.42)],[0,1],{extrapolateRight:"clamp"});
+ const reveal=interpolate(frame,[dur*.35,dur*.48],[0,1],{extrapolateLeft:"clamp",extrapolateRight:"clamp"});
+ const handX=interpolate(progress,[0,1],[150,780]);
+ return <AbsoluteFill style={{background:"#fffefa",padding:"65px 62px",color:INK,fontFamily:"'Noto Sans Bengali','Hind Siliguri',sans-serif"}}>
+  <div style={{display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+   <div style={{fontSize:36,fontWeight:900,color:GREEN}}>ENGLISH BITES</div>
+   <div style={{fontSize:25,fontWeight:800,color:RED}}>{String(index+1).padStart(2,"0")} / 10</div>
+  </div>
+  <div style={{marginTop:65,borderBottom:"3px solid #DCE8E0",paddingBottom:22,fontSize:25,fontWeight:800,color:GREEN,letterSpacing:3}}>TODAY'S WHITEBOARD LESSON</div>
+  <div style={{height:400,marginTop:45,position:"relative"}}>
+   <DrawnArt index={index} progress={progress}/>
+   <div style={{position:"absolute",left:handX,top:interpolate(progress,[0,1],[120,240]),fontSize:58,transform:"rotate(-22deg)"}}>✍️</div>
+  </div>
+  <div style={{marginTop:18,minHeight:220,display:"flex",alignItems:"center",justifyContent:"center",textAlign:"center",fontSize:54,fontWeight:850,lineHeight:1.32,clipPath:`inset(0 ${(1-reveal)*100}% 0 0)`}}>{scene.english}</div>
+  <div style={{width:"80%",height:6,background:RED,margin:"10px auto 30px",transform:"scaleX("+reveal+")",transformOrigin:"left",borderRadius:9}}/>
+  <div style={{fontSize:27,fontWeight:900,color:GREEN,textAlign:"center"}}>বাংলা অর্থ</div>
+  <div style={{marginTop:20,minHeight:170,fontSize:43,fontWeight:700,lineHeight:1.45,textAlign:"center",opacity:reveal}}>{scene.bengali}</div>
+  <div style={{position:"absolute",bottom:55,left:62,right:62,display:"flex",justifyContent:"space-between",fontSize:22,fontWeight:800,color:GREEN}}>
+   <span>LISTEN • REPEAT • SPEAK</span><span>ENGLISH BITES</span>
+  </div>
+ </AbsoluteFill>
+};
+export const EnglishBitesVideo:React.FC=()=>{
+ const frame=useCurrentFrame();
+ const scenes=timing.scenes;
+ return <AbsoluteFill style={{background:"#fffefa"}}>
+  {scenes.map((s:any,i:number)=>{
+   const start=Math.floor(s.start*30);
+   const end=Math.floor((s.end)*30);
+   return <Sequence key={i} from={start} durationInFrames={Math.max(1,end-start)}>
+    <Scene scene={s} index={i} start={start} end={end}/>
+   </Sequence>;
+  })}
+  {scenes.flatMap((s:any,i:number)=>s.audio.map((a:any,j:number)=><Sequence key={i+"-"+j} from={Math.floor(a.start*30)} durationInFrames={Math.ceil(a.duration*30)}>
+   <Audio src={staticFile("audio/"+a.src)}/>
+  </Sequence>))}
+  {frame<55?<AbsoluteFill style={{background:"#fffefa",justifyContent:"center",alignItems:"center",fontSize:48,fontWeight:900,color:GREEN}}>ENGLISH BITES</AbsoluteFill>:null}
+ </AbsoluteFill>;
 };

@@ -1,4 +1,4 @@
-import asyncio, os, subprocess
+import asyncio, json, os, subprocess
 import edge_tts
 
 LINES = [
@@ -13,22 +13,26 @@ LINES = [
 ("We can figure it out together.", "আমরা একসঙ্গে বিষয়টির সমাধান করতে পারব।"),
 ("I need to get some fresh air.", "আমার একটু খোলা বাতাসে যাওয়া দরকার।"),
 ]
-
 async def main():
-    os.makedirs("public/voice_parts", exist_ok=True)
-    clips=[]
+    os.makedirs("public/audio", exist_ok=True)
+    scenes=[]
+    cursor=2.0
     for i,(en,bn) in enumerate(LINES,1):
-        enfile=f"public/voice_parts/{i:02d}-en.mp3"
-        bnfile=f"public/voice_parts/{i:02d}-bn.mp3"
-        await edge_tts.Communicate(en, "en-US-GuyNeural", rate="-5%", pitch="-1Hz").save(enfile)
-        await edge_tts.Communicate(bn, "bn-BD-PradeepNeural", rate="-8%", pitch="+0Hz").save(bnfile)
-        clips.extend([enfile,bnfile])
-    with open("public/voice_parts/list.txt","w",encoding="utf-8") as f:
-        for clip in clips:
-            f.write("file '"+os.path.abspath(clip)+"'\n")
-    subprocess.run(["ffmpeg","-y","-f","concat","-safe","0","-i","public/voice_parts/list.txt","-c:a","libmp3lame","-b:a","128k","public/voiceover.mp3"],check=True)
-    probe=subprocess.check_output(["ffprobe","-v","error","-show_entries","format=duration","-of","default=noprint_wrappers=1:nokey=1","public/voiceover.mp3"],text=True).strip()
-    print("Voice-over generated, duration:",probe,"seconds")
-
-if __name__ == "__main__":
-    asyncio.run(main())
+        pair=[]
+        for lang,text,voice,rate in [
+            ("en",en,"en-US-GuyNeural","-4%"),
+            ("bn",bn,"bn-BD-PradeepNeural","-7%"),
+        ]:
+            path=f"public/audio/{i:02d}-{lang}.mp3"
+            await edge_tts.Communicate(text,voice,rate=rate).save(path)
+            duration=float(subprocess.check_output([
+                "ffprobe","-v","error","-show_entries","format=duration",
+                "-of","default=noprint_wrappers=1:nokey=1",path],text=True).strip())
+            pair.append({"src":f"{i:02d}-{lang}.mp3","duration":duration,"start":cursor})
+            cursor += duration + (0.32 if lang=="en" else 0.75)
+        scenes.append({"english":en,"bengali":bn,"audio":pair,"start":scenes[-1]["audio"][0]["start"] if scenes else 2.0,"end":cursor})
+    payload={"scenes":scenes,"durationSeconds":cursor+3}
+    with open("src/voiceTiming.json","w",encoding="utf-8") as f:
+        json.dump(payload,f,ensure_ascii=False,indent=2)
+    print("Generated voice timing:",payload["durationSeconds"],"seconds")
+if __name__=="__main__": asyncio.run(main())
